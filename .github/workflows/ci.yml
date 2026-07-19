@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  webapp-smoke:
+    name: Смоук-тест веб-сервиса (демо-режим)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Установка веб-зависимостей (без torch)
+        # Веб-слой поднимается без тяжёлых ML-зависимостей: они импортируются
+        # лениво и нужны лишь для реального инференса.
+        run: |
+          uv venv
+          uv pip install fastapi "uvicorn[standard]" python-multipart pillow httpx pytest
+
+      - name: Проверка запуска сервиса и API
+        env:
+          STYLEGAN_CLIP_DEMO: "1"
+        # --no-project: не синхронизируем тяжёлые ML-зависимости из pyproject,
+        # веб-слой поднимается и тестируется в демо-режиме без torch.
+        run: uv run --no-project python scripts/smoke_web.py

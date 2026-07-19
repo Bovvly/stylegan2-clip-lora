@@ -1,0 +1,36 @@
+[project]
+name = "stylegan-clip"
+version = "0.1.0"
+description = "CLIP-guided доменная адаптация StyleGAN2 через LoRA-адаптеры"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "torchvision>=0.16",
+    "clip-anytorch>=2.6",
+    "kornia>=0.7",
+    "ninja>=1.11",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# Веб-интерфейс: тонкий слой поверх основного пакета.
+web = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "python-multipart>=0.0.9",
+    "pillow>=10.0",
+]
+
+[project.scripts]
+stylegan-clip-web = "webapp.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stylegan_clip", "webapp"]

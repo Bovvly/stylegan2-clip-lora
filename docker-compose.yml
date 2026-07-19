@@ -1,0 +1,37 @@
+# Веб-сервис StyleCLIP Studio.
+#
+# Реальный инференс/обучение требуют GPU и базового чекпоинта:
+#   1) скачайте stylegan2-ffhq-config-f.pt в корень проекта (см. README);
+#   2) раскомментируйте блок `deploy.resources` для проброса GPU;
+#   3) `docker compose up --build`.
+#
+# Без GPU/чекпоинта сервис поднимется в демо-режиме — интерфейс полностью
+# работоспособен, генерация и обучение симулируются.
+
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: styleclip-studio
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      # - STYLEGAN_CLIP_DEMO=1        # принудительная симуляция
+    volumes:
+      # Базовый чекпоинт (если есть) и рабочие данные галереи:
+      - ./stylegan2-ffhq-config-f.pt:/app/stylegan2-ffhq-config-f.pt:ro
+      - studio_data:/app/webapp_data
+    # --- Проброс GPU (NVIDIA Container Toolkit) ---
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  studio_data:

@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.claude
+
+# Веса моделей и артефакты обучения
+*.pt
+checkpoints/
+output_samples/
+
+# Рабочие данные веб-сервиса (галерея, превью, загрузки)
+webapp_data/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Кэши инструментов
+.pytest_cache/

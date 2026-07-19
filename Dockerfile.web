@@ -1,0 +1,32 @@
+# Образ веб-сервиса StyleCLIP Studio.
+#
+# CUDA devel-база нужна для компиляции CUDA-ядер StyleGAN2 при реальном
+# инференсе на GPU. Сервер стартует и в демо-режиме (без GPU/чекпоинта):
+# тяжёлые зависимости импортируются лениво.
+FROM nvidia/cuda:12.1.1-cudnn8-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    HOST=0.0.0.0 \
+    PORT=8000
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 python3.11-dev python3.11-venv \
+    curl git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
+WORKDIR /app
+COPY pyproject.toml uv.lock* README.md ./
+COPY src ./src
+COPY webapp ./webapp
+COPY assets ./assets
+
+# Устанавливаем пакет вместе с веб-зависимостями (extras `web`).
+RUN uv sync --python 3.11 --extra web
+
+EXPOSE 8000
+CMD ["uv", "run", "python", "-m", "webapp"]

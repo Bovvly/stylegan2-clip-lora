@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StyleCLIP Studio — доменная адаптация StyleGAN2</title>
+  <link rel="preconnect" href="/" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%23ff6ec7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='13' fill='url(%23g)'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- Верхняя панель -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__orb" aria-hidden="true"></span>
+      <div class="brand__text">
+        <strong>StyleCLIP&nbsp;Studio</strong>
+        <span>доменная адаптация StyleGAN2 · CLIP-guidance</span>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab is-active" data-tab="gallery" role="tab">Галерея</button>
+      <button class="tab" data-tab="train" role="tab">Обучение</button>
+    </nav>
+
+    <div class="status-pill" id="statusPill" title="Статус движка">
+      <span class="dot"></span>
+      <span id="statusText">проверка…</span>
+    </div>
+  </header>
+
+  <!-- Демо-баннер -->
+  <div class="banner" id="demoBanner" hidden>
+    <span class="banner__icon">◐</span>
+    <div class="banner__body">
+      <strong>Демо-режим.</strong>
+      <span id="demoReason">GPU или базовый чекпоинт недоступны — генерация и обучение симулируются. Интерфейс и обучение проходят весь путь, но без реальных весов.</span>
+    </div>
+    <button class="banner__close" id="bannerClose" aria-label="Скрыть">×</button>
+  </div>
+
+  <main>
+    <!-- ВКЛАДКА 1: ГАЛЕРЕЯ -->
+    <section class="view is-active" id="view-gallery">
+      <div class="view__head">
+        <div>
+          <h1>Галерея доменов</h1>
+          <p class="muted">Выберите обученный стиль, сгенерируйте новое лицо или прогоните собственное фото через модель.</p>
+        </div>
+        <button class="btn btn--ghost" id="baseModelBtn">Базовый FFHQ-генератор →</button>
+      </div>
+      <div class="gallery" id="gallery"><!-- карточки моделей --></div>
+    </section>
+
+    <!-- ВКЛАДКА 2: ОБУЧЕНИЕ -->
+    <section class="view" id="view-train">
+      <div class="view__head">
+        <div>
+          <h1>Обучение нового домена</h1>
+          <p class="muted">Опишите целевой стиль текстом — CLIP направит генератор туда без единой картинки домена.</p>
+        </div>
+      </div>
+
+      <div class="train-layout">
+        <!-- Форма -->
+        <form class="card form" id="trainForm">
+          <div class="field-row">
+            <label class="field">
+              <span>Название модели</span>
+              <input type="text" id="f-title" required maxlength="80" placeholder="Например: Витражное стекло" />
+            </label>
+            <label class="field field--sm">
+              <span>Категория</span>
+              <input type="text" id="f-domain" maxlength="40" placeholder="Стиль" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Целевой промпт <em>(target)</em></span>
+            <textarea id="f-target" rows="3" required placeholder="a portrait in stained glass art style, glowing colorful glass, bold black leading lines"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Негативный промпт <em>(опционально)</em></span>
+            <textarea id="f-negative" rows="2" placeholder="photorealistic, blurry, 3D render"></textarea>
+          </label>
+
+          <div class="field">
+            <span class="field__label">Режим адаптации</span>
+            <div class="preset-cards" id="presetCards"><!-- пресеты --></div>
+          </div>
+
+          <details class="advanced">
+            <summary>Расширенные параметры</summary>
+            <div class="advanced__grid" id="advancedGrid"><!-- поля пресета --></div>
+            <div class="clip-picker">
+              <span class="field__label">Ансамбль CLIP</span>
+              <div class="chips-select" id="clipPicker"></div>
+            </div>
+          </details>
+
+          <div class="form__foot">
+            <label class="field field--inline">
+              <span>Пример</span>
+              <select id="exampleSelect"><option value="">— загрузить готовый —</option></select>
+            </label>
+            <button type="submit" class="btn btn--primary" id="trainStart">Запустить обучение</button>
+          </div>
+        </form>
+
+        <!-- Прогресс -->
+        <div class="card progress-panel" id="progressPanel">
+          <div class="progress-empty" id="progressEmpty">
+            <div class="progress-empty__art" aria-hidden="true">⣿</div>
+            <p>Здесь появится живой прогресс обучения: кривая лосса, тестовые изображения и лог.</p>
+          </div>
+
+          <div class="progress-live" id="progressLive" hidden>
+            <div class="progress-live__head">
+              <div>
+                <h3 id="jobTitle">Обучение…</h3>
+                <span class="muted" id="jobStep">шаг 0 / 0</span>
+              </div>
+              <span class="badge" id="jobBadge">running</span>
+            </div>
+
+            <div class="bar"><div class="bar__fill" id="barFill"></div></div>
+
+            <div class="preview-frame">
+              <img id="jobPreview" alt="Тестовое изображение обучения" />
+              <div class="preview-placeholder" id="previewPlaceholder">первое превью появится через несколько шагов…</div>
+            </div>
+
+            <svg class="spark" id="lossSpark" viewBox="0 0 320 72" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="loss-caption"><span class="muted">loss</span><span id="lossValue">—</span></div>
+
+            <pre class="log" id="jobLog"></pre>
+
+            <div class="progress-actions">
+              <button class="btn btn--ghost" id="cancelBtn" hidden>Отменить</button>
+              <button class="btn btn--primary" id="saveBtn" hidden>Сохранить в галерею</button>
+              <a class="btn btn--ghost" id="downloadTrainedBtn" hidden>Скачать веса</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Студия модели (модалка) -->
+  <div class="modal" id="studio" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel">
+      <button class="modal__close" data-close aria-label="Закрыть">×</button>
+
+      <div class="studio">
+        <div class="studio__left">
+          <span class="badge" id="studioBadge">домен</span>
+          <h2 id="studioTitle">—</h2>
+          <p class="muted" id="studioTagline"></p>
+
+          <div class="prompt-block">
+            <span class="prompt-block__label">Промпт</span>
+            <p id="studioTarget" class="prompt-text"></p>
+            <details id="studioNegWrap" hidden>
+              <summary>Негативный промпт</summary>
+              <p id="studioNegative" class="prompt-text prompt-text--neg"></p>
+            </details>
+          </div>
+
+          <div class="chips" id="studioChips"></div>
+
+          <a class="btn btn--ghost btn--block" id="studioDownload" hidden>↓ Скачать веса (.pt)</a>
+        </div>
+
+        <div class="studio__right">
+          <div class="segmented" id="modeToggle">
+            <button class="seg is-active" data-mode="generate">Сгенерировать лицо</button>
+            <button class="seg" data-mode="upload">Загрузить фото</button>
+          </div>
+
+          <!-- Режим генерации -->
+          <div class="studio-pane is-active" data-pane="generate">
+            <div class="controls">
+              <label class="field field--inline">
+                <span>Seed</span>
+                <div class="seed-input">
+                  <input type="number" id="seedInput" value="42" />
+                  <button type="button" id="diceBtn" title="Случайный seed">⚄</button>
+                </div>
+              </label>
+              <label class="field">
+                <span>Truncation <b id="truncVal">0.70</b></span>
+                <input type="range" id="truncInput" min="0.2" max="1" step="0.05" value="0.7" />
+              </label>
+              <label class="field">
+                <span>Кол-во лиц <b id="batchVal">1</b></span>
+                <input type="range" id="batchInput" min="1" max="4" step="1" value="1" />
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="compareToggle" checked />
+                <span class="switch__track"></span>
+                <span>Режим сравнения (оригинал vs домен)</span>
+              </label>
+            </div>
+            <button class="btn btn--primary btn--block" id="generateBtn">Сгенерировать</button>
+          </div>
+
+          <!-- Режим загрузки -->
+          <div class="studio-pane" data-pane="upload">
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept="image/*" hidden />
+              <div class="dropzone__inner">
+                <span class="dropzone__icon">⭡</span>
+                <p><b>Перетащите фото</b> или нажмите, чтобы выбрать</p>
+                <span class="muted">лицо будет спроецировано в латент и переведено в домен</span>
+              </div>
+              <img id="uploadThumb" hidden alt="Загруженное фото" />
+            </div>
+            <button class="btn btn--primary btn--block" id="projectBtn" disabled>Проецировать в домен</button>
+          </div>
+
+          <div class="result" id="result">
+            <div class="result__placeholder" id="resultPlaceholder">результат появится здесь</div>
+            <img id="resultImg" hidden alt="Результат" />
+            <div class="result__spinner" id="resultSpinner" hidden>
+              <span class="spinner"></span><span id="spinnerText">генерация…</span>
+            </div>
+            <div class="result__error" id="resultError" hidden></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
