@@ -61,7 +61,7 @@
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh   # если uv ещё не установлен
-git clone https://github.com/YOUR_GITHUB_USERNAME/stylegan-clip.git
+git clone https://github.com/Bovvly/stylegan2-clip-lora.git
 cd stylegan-clip
 uv sync
 ```
