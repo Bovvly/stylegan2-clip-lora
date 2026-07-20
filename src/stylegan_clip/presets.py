@@ -347,8 +347,6 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             "skin without texture, detailed shiny flowing hair, vibrant soft "
             "pastel color palette, cartoonish background matching original composition, high quality official anime illustration"
         ),
-        # CLIP жёстко ограничен 77 токенами на промпт — негатив держим в лимите
-        # (эта версия ~64 токена), приоритет отдан анти-шумовым терминам (см. 3.4).
         negative_prompt=(
             "photorealistic, 3D, CGI, photography, realistic skin, visible "
             "pores, noisy texture, colorful speckle noise, rainbow static, "
@@ -356,33 +354,62 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             "artifacts, deformed lips, deformed mouth, deformed face, extra eyes, "
             "western cartoon, blurry, lowres"
         ),
-        # Промежуточная по ёмкости конфигурация между light_style и geometry_shift.
-        # Аниме отличается от фото и стилем (cel-shading, чистые линии, плоский
-        # цвет), и геометрией (крупные глаза, мелкие нос/рот, мягкий подбородок).
-        # light_style меняет только стиль, geometry_shift (разморозка coarse) для
-        # аниме избыточен и по абляции 3.3 деградирует качество. Поэтому умеренную
-        # деформацию даём LoRA повышенного ранга на coarse БЕЗ разморозки — это
-        # стабильнее, а ёмкость под стиль выносим в fine/to_rgb.
         preset=TrainingPreset(
             unfreeze_coarse=False,
             lr_lora=1.5e-3,
-            coarse_rank=128,   # > light_style(64): бюджет на анимешную геометрию черт
-            middle_rank=256,   # черты лица и глаза — главное отличие аниме от фото
-            fine_rank=256,     # cel-shading, глянцевые волосы, чистые линии
-            rgb_rank=128,      # плоская насыщённо-пастельная палитра
-            lambda_dir=1.6,    # толкаем в стиль сильнее light_style(1.5), мягче geometry(2.0)
-            lambda_glob=0.02,  # мал: страховка от mode collapse к «каноничному» лицу
-            lambda_id=0.15,    # > 0.08: держим разнообразие лиц и фон
-            lambda_neg=0.5,    # усилен против адверсариального шума в фоне/волосах (см. 3.4)
-            lambda_tv=8e-5,    # главный рычаг: гасит высокочастотный цветной шум; линии — низкочастотнее
-            use_blur=False,    # для чистого line-art blur-аугментация недопустима (эскалация — по желанию)
-            crop_scale_min=0.75,  # чуть глобальнее: меньше награда за локальные шумовые патчи
-            clip_models=("ViT-B/16", "ViT-B/32"),  # B/16 — резкость дизайна, B/32 — устойчивость;
-            num_augs=6,        # больше аугментаций = честное подавление адверсариальных паттернов
+            coarse_rank=128,   
+            middle_rank=256,   
+            fine_rank=256,     
+            rgb_rank=128,      
+            lambda_dir=1.6,    
+            lambda_glob=0.02,  
+            lambda_id=0.15,    
+            lambda_neg=0.5,    
+            lambda_tv=8e-5,    
+            use_blur=False,    
+            crop_scale_min=0.75,  
+            clip_models=("ViT-B/16", "ViT-B/32"),  
+            num_augs=6,        
             iterations=350,
             use_scheduler=False,
         ),
-        comment="Аниме (улучшенный): средняя ёмкость light↔geometry, 2-CLIP для резкости стиля",
+        comment="Аниме (итерация 1): удержание фона через lambda_id, 350 шагов",
+    ),
+    "anime_experiment": ExperimentConfig(
+        target_prompt=(
+            "a portrait in a modern anime key visual art style, clean crisp "
+            "line art, flat cel shading, large expressive glossy eyes with "
+            "detailed highlights, small delicate nose and mouth, soft smooth "
+            "skin without texture, detailed shiny flowing hair, vibrant soft "
+            "pastel color palette, high quality official anime illustration"
+        ),
+        negative_prompt=(
+            "photorealistic, 3D, CGI, photography, realistic skin, visible "
+            "pores, noisy texture, colorful speckle noise, rainbow static, "
+            "magenta and green artifacts, chromatic aberration, glitch, jpeg "
+            "artifacts, deformed lips, deformed mouth, deformed face, extra eyes, "
+            "western cartoon, blurry, lowres"
+        ),
+        preset=TrainingPreset(
+            unfreeze_coarse=False,
+            lr_lora=1.5e-3,
+            coarse_rank=16,    # Зажали coarse, чтобы физически не давать модели менять фон и структуру лица
+            middle_rank=128,   # Чуть меньше свободы для геометрии
+            fine_rank=512,     # Отдаем максимум ёмкости под линии, штрихи и микротекстуру стиля
+            rgb_rank=256,      # Отдаем максимум ёмкости под плоскую заливку (cel-shading)
+            lambda_dir=1.8,    # Сильнее давим в стиль, т.к. геометрия теперь зажата
+            lambda_glob=0.02,
+            lambda_id=0.05,    # Ослабили удержание идентичности, т.к. фон и форма защищены рангами
+            lambda_neg=0.6,    # Сильнее давим адверсариальные артефакты
+            lambda_tv=1.5e-4,  # TV-регуляризатор усилен для подавления шума в фоне
+            use_blur=False,
+            crop_scale_min=0.75,
+            clip_models=("ViT-B/16", "ViT-B/32"),
+            num_augs=6,
+            iterations=400,
+            use_scheduler=False,
+        ),
+        comment="Аниме (эксперимент): защита фона через аппаратное сжатие ранних слоев (bottleneck)",
     ),
     "minecraft": ExperimentConfig(
         target_prompt=(
