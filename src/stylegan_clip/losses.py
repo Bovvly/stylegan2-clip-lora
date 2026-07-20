@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 import clip
@@ -23,6 +24,8 @@ import torch.nn as nn
 
 from .masks import foreground_mask_from_preset
 from .presets import TrainingPreset
+
+logger = logging.getLogger(__name__)
 
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
 CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
@@ -108,7 +111,13 @@ class CLIPDirectionLoss(nn.Module):
         """
         features = []
         with torch.no_grad():
-            tokens = clip.tokenize(text).to(self.device)
+            try:
+                tokens = clip.tokenize(text).to(self.device)
+            except RuntimeError:
+                logger.warning(
+                    "Промпт длиннее 77 токенов CLIP — усечён: %r", text[:80] + "…"
+                )
+                tokens = clip.tokenize(text, truncate=True).to(self.device)
             for model in self.models:
                 feat = model.encode_text(tokens)
                 features.append(feat / feat.norm(dim=-1, keepdim=True))

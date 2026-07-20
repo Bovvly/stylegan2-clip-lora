@@ -407,25 +407,16 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
     ),
     "anime_experiment": ExperimentConfig(
         target_prompt=(
-            "a portrait in a modern anime key visual art style, soft clean "
-            "cel shading, large expressive glossy eyes with detailed "
-            "highlights, small delicate nose and mouth, soft smooth skin "
-            "without texture, smooth glossy anime hair with clean flat color "
-            "blocks, vibrant soft pastel color palette, plain simple softly "
-            "blurred out-of-focus background, high quality official anime "
-            "illustration"
+            "a portrait in modern anime key visual style, clean cel shading, "
+            "large glossy expressive eyes with highlights, small delicate "
+            "nose and mouth, smooth skin, glossy flat-colored anime hair, "
+            "soft pastel palette, high quality official anime illustration"
         ),
         negative_prompt=(
             "photorealistic, 3D, CGI, photography, realistic skin, visible "
-            "pores, noisy texture, colorful speckle noise, rainbow static, "
-            "magenta and green artifacts, chromatic aberration, glitch, jpeg "
-            "artifacts, tangled black lines, dark wavy streaks, worm-like "
-            "strands, black net pattern, mesh pattern, cross-hatching, "
-            "scribbled outlines, busy cluttered background, intricate "
-            "background detail, messy stringy hair strands over the "
-            "background, deformed lips, deformed mouth, deformed face, extra "
-            "eyes, caricature, exaggerated bushy eyebrows, rosy cheek blush "
-            "circles, western cartoon, blurry, lowres"
+            "pores, deformed face, deformed mouth, extra eyes, caricature, "
+            "exaggerated bushy eyebrows, rosy cheek blush, western cartoon, "
+            "noisy, blurry, lowres"
         ),
         preset=TrainingPreset(
             unfreeze_coarse=False,
