@@ -380,36 +380,41 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             "a portrait in a modern anime key visual art style, clean crisp "
             "line art, flat cel shading, large expressive glossy eyes with "
             "detailed highlights, small delicate nose and mouth, soft smooth "
-            "skin without texture, detailed shiny flowing hair, vibrant soft "
-            "pastel color palette, high quality official anime illustration"
+            "skin without texture, smooth glossy anime hair with clean flat "
+            "color blocks, vibrant soft pastel color palette, simple clean "
+            "cartoonish background matching original composition, high quality "
+            "official anime illustration"
         ),
         negative_prompt=(
             "photorealistic, 3D, CGI, photography, realistic skin, visible "
             "pores, noisy texture, colorful speckle noise, rainbow static, "
             "magenta and green artifacts, chromatic aberration, glitch, jpeg "
-            "artifacts, deformed lips, deformed mouth, deformed face, extra eyes, "
-            "western cartoon, blurry, lowres"
+            "artifacts, tangled black lines, dark wavy streaks, worm-like "
+            "strands, scribbles, messy stringy hair strands over the "
+            "background, deformed lips, deformed mouth, deformed face, extra "
+            "eyes, caricature, exaggerated bushy eyebrows, rosy cheek blush "
+            "circles, western cartoon, blurry, lowres"
         ),
         preset=TrainingPreset(
             unfreeze_coarse=False,
             lr_lora=1.5e-3,
-            coarse_rank=16,    # Зажали coarse, чтобы физически не давать модели менять фон и структуру лица
-            middle_rank=128,   # Чуть меньше свободы для геометрии
-            fine_rank=512,     # Отдаем максимум ёмкости под линии, штрихи и микротекстуру стиля
-            rgb_rank=256,      # Отдаем максимум ёмкости под плоскую заливку (cel-shading)
-            lambda_dir=1.8,    # Сильнее давим в стиль, т.к. геометрия теперь зажата
+            coarse_rank=64,    # Вернули coarse: за фон/композицию отвечают не эти слои, а lambda_id
+            middle_rank=128,   # Умеренная свобода для черт лица (без утрирования → меньше карикатуры)
+            fine_rank=192,     # СРЕЗАЛИ с 512: избыток ёмкости fine-слоёв и рождал чёрные жгуты
+            rgb_rank=128,      # СРЕЗАЛИ с 256: плоской заливке cel-shading столько ранга не нужно
+            lambda_dir=1.4,    # Ослабили напор в стиль → меньше стимул «взламывать» CLIP текстурой
             lambda_glob=0.02,
-            lambda_id=0.05,    # Ослабили удержание идентичности, т.к. фон и форма защищены рангами
-            lambda_neg=0.6,    # Сильнее давим адверсариальные артефакты
-            lambda_tv=1.5e-4,  # TV-регуляризатор усилен для подавления шума в фоне
-            use_blur=False,
-            crop_scale_min=0.75,
-            clip_models=("ViT-B/16", "ViT-B/32"),
+            lambda_id=0.2,     # ВЕРНУЛИ якорь к исходнику: именно он держит фон и структуру волос
+            lambda_neg=0.7,    # Усилили + расширили негатив под конкретные артефакты-жгуты
+            lambda_tv=2e-4,    # TV чуть выше для подавления остаточного высокочастотного шума
+            use_blur=True,     # КЛЮЧЕВОЙ ФИКС: блюр перед CLIP убивает награду за жгуты-штрихи
+            crop_scale_min=0.65,  # Крупный контекст в кропах: локально хакнуть CLIP труднее
+            clip_models=CLIP_ENSEMBLE,  # Полный ансамбль +RN50: усредняет модель-специфичные хаки
             num_augs=6,
-            iterations=400,
+            iterations=300,    # Меньше шагов: пере-обучение усиливало артефакты
             use_scheduler=False,
         ),
-        comment="Аниме (эксперимент): защита фона через аппаратное сжатие ранних слоев (bottleneck)",
+        comment="Аниме (эксперимент): убийство adversarial-жгутов через blur+ансамбль+lambda_id, срез ёмкости fine/rgb",
     ),
     "minecraft": ExperimentConfig(
         target_prompt=(
