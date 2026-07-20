@@ -15,6 +15,7 @@ from typing import Any, Optional
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.concurrency import run_in_threadpool
 
 from stylegan_clip.presets import EXPERIMENTS, STANDARD_PRESETS, TrainingPreset
 
@@ -174,7 +175,9 @@ def _register_api(app: FastAPI) -> None:
                 raise HTTPException(
                     status_code=400, detail="Не удалось прочитать изображение."
                 ) from exc
-            result = engine.project_image(
+            logger.info(f"Получен запрос на проекцию для модели {model_id}, размер файла: {len(payload)} байт")
+            result = await run_in_threadpool(
+                engine.project_image,
                 image=image,
                 model_id=model_id,
                 steps=max(20, min(steps, 600)),

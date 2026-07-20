@@ -223,7 +223,12 @@ function setMode(mode) {
 /* ---------- Генерация ---------- */
 async function runGenerate() {
   const m = state.activeModel;
+  const btn = $("#generateBtn");
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Генерация…";
   showSpinner("генерация лиц…");
+  startElapsedTimer("генерация лиц…");
   try {
     const body = {
       model_id: m.id,
@@ -237,6 +242,11 @@ async function runGenerate() {
     });
     showResult(blob);
   } catch (err) { showError(err); }
+  finally {
+    stopElapsedTimer();
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
 }
 
 /* ---------- Проекция фото ---------- */
@@ -272,7 +282,12 @@ function resetUpload() {
 }
 async function runProject() {
   if (!state.upload) return;
-  showSpinner("проекция в латент… это может занять до минуты");
+  const btn = $("#projectBtn");
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Проекция…";
+  showSpinner("проекция в латент…");
+  startElapsedTimer("проекция в латент…");
   try {
     const fd = new FormData();
     fd.append("file", state.upload);
@@ -281,6 +296,11 @@ async function runProject() {
     const blob = await fetchImage("/api/project", { method: "POST", body: fd });
     showResult(blob);
   } catch (err) { showError(err); }
+  finally {
+    stopElapsedTimer();
+    btn.disabled = !state.upload;
+    btn.textContent = originalLabel;
+  }
 }
 
 /* ---------- Обёртка получения изображения ---------- */
@@ -295,17 +315,20 @@ async function fetchImage(url, opts) {
 }
 function showSpinner(text) {
   resetResult();
+  $("#resultPlaceholder").hidden = true;
   $("#spinnerText").textContent = text || "генерация…";
   $("#resultSpinner").hidden = false;
 }
 function showResult(blob) {
   resetResult();
+  $("#resultPlaceholder").hidden = true;
   const img = $("#resultImg");
   img.src = URL.createObjectURL(blob);
   img.hidden = false;
 }
 function showError(err) {
   resetResult();
+  $("#resultPlaceholder").hidden = true;
   const box = $("#resultError");
   box.textContent = err.status === 503
     ? "⚠ " + err.message
@@ -313,18 +336,32 @@ function showError(err) {
   box.hidden = false;
 }
 function resetResult() {
+  stopElapsedTimer();
   $("#resultImg").hidden = true;
   $("#resultSpinner").hidden = true;
   $("#resultError").hidden = true;
   $("#resultPlaceholder").hidden = false;
 }
-(function hidePlaceholderOnContent() {
-  const obs = new MutationObserver(() => {
-    const hasContent = !$("#resultImg").hidden || !$("#resultSpinner").hidden || !$("#resultError").hidden;
-    $("#resultPlaceholder").hidden = hasContent;
-  });
-  obs.observe($("#result"), { attributes: true, subtree: true, attributeFilter: ["hidden", "class"] });
-})();
+
+/* ---------- Таймер прошедшего времени в спиннере ---------- */
+let elapsedTimer = null;
+function startElapsedTimer(baseText) {
+  stopElapsedTimer();
+  const startedAt = Date.now();
+  const el = $("#spinnerText");
+  const isCpu = state.status && state.status.device === "cpu";
+  const tick = () => {
+    const sec = Math.round((Date.now() - startedAt) / 1000);
+    let text = `${baseText} · ${sec} с`;
+    if (isCpu && sec >= 8) text += " · на CPU это может занять до минуты, не закрывайте вкладку";
+    el.textContent = text;
+  };
+  tick();
+  elapsedTimer = setInterval(tick, 1000);
+}
+function stopElapsedTimer() {
+  if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+}
 
 /* ============================================================
    ОБУЧЕНИЕ

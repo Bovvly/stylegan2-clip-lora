@@ -78,10 +78,14 @@ def _showcase_infos() -> list[dict[str, Any]]:
     Returns:
         Список словарей-описаний витринных моделей.
     """
+    settings = get_settings()
     infos: list[dict[str, Any]] = []
     for item in SHOWCASE_MODELS:
         config = EXPERIMENTS[item.experiment]
         preset = asdict(config.preset)
+        has_weights = bool(
+            item.adapter and (settings.assets_dir / item.adapter).exists()
+        )
         infos.append(
             {
                 "id": item.model_id,
@@ -93,7 +97,7 @@ def _showcase_infos() -> list[dict[str, Any]]:
                 "preset": preset,
                 "preset_chips": preset_chips(preset),
                 "source": "showcase",
-                "has_weights": False,
+                "has_weights": has_weights,
                 "demo": False,
                 "created": None,
                 "comment": config.comment,
@@ -166,17 +170,26 @@ def preview_path(model_id: str) -> Optional[Path]:
 
 
 def weights_path(model_id: str) -> Optional[Path]:
-    """Возвращает путь к чекпоинту адаптера обученной модели.
+    """Возвращает путь к чекпоинту адаптера модели.
+
+    Ищет сначала среди обученных моделей галереи, затем — среди витринных
+    записей с приложенным адаптером в ``assets/``.
 
     Args:
         model_id: Идентификатор модели.
 
     Returns:
-        Путь к ``adapter.pt`` или ``None``, если весов нет.
+        Путь к чекпоинту адаптера или ``None``, если весов нет.
     """
     settings = get_settings()
-    path = settings.gallery_dir / model_id / "adapter.pt"
-    return path if path.exists() else None
+    trained = settings.gallery_dir / model_id / "adapter.pt"
+    if trained.exists():
+        return trained
+    item = next((s for s in SHOWCASE_MODELS if s.model_id == model_id), None)
+    if item is not None and item.adapter:
+        asset = settings.assets_dir / item.adapter
+        return asset if asset.exists() else None
+    return None
 
 
 def unique_model_id(title: str) -> str:

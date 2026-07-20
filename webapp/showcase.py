@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,10 @@ class ShowcaseModel:
             и пресета.
         asset: Имя файла-превью в директории ``assets/``.
         tagline: Одна строка с сутью результата для карточки.
+        adapter: Имя файла чекпоинта адаптера в директории ``assets/`` —
+            самодостаточный ``.pt`` (пресет + веса), сохранённый
+            :func:`stylegan_clip.save_adapter`. ``None``, если для витринной
+            записи реальные веса не приложены (только сравнительное фото).
     """
 
     model_id: str
@@ -32,6 +37,7 @@ class ShowcaseModel:
     experiment: str
     asset: str
     tagline: str
+    adapter: Optional[str] = None
 
 
 SHOWCASE_MODELS: tuple[ShowcaseModel, ...] = (
@@ -82,5 +88,15 @@ SHOWCASE_MODELS: tuple[ShowcaseModel, ...] = (
         experiment="winx_2d_high_identity",
         asset="winx_geometry_high_identity.jpg",
         tagline="Тот же 2D-домен с повышенным identity-лоссом — лица сохранены.",
+        adapter="adapter-winx.pt",
+    ),
+    ShowcaseModel(
+        model_id="anime-best",
+        title="Аниме (улучшенный)",
+        domain="Стилизация",
+        experiment="anime_best",
+        asset="anime_3clip_0700.jpg",
+        tagline="Финальный аниме-пресет: средняя ёмкость LoRA, 2-CLIP для резкости стиля.",
+        adapter="adapter-anime.pt",
     ),
 )

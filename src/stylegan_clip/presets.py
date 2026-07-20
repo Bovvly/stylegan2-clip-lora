@@ -345,7 +345,7 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             "line art, flat cel shading, large expressive glossy eyes with "
             "detailed highlights, small delicate nose and mouth, soft smooth "
             "skin without texture, detailed shiny flowing hair, vibrant soft "
-            "pastel color palette, high quality official anime illustration"
+            "pastel color palette, cartoonish background matching original composition, high quality official anime illustration"
         ),
         # CLIP жёстко ограничен 77 токенами на промпт — негатив держим в лимите
         # (эта версия ~64 токена), приоритет отдан анти-шумовым терминам (см. 3.4).
@@ -353,7 +353,7 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             "photorealistic, 3D, CGI, photography, realistic skin, visible "
             "pores, noisy texture, colorful speckle noise, rainbow static, "
             "magenta and green artifacts, chromatic aberration, glitch, jpeg "
-            "artifacts, busy cluttered background, deformed face, extra eyes, "
+            "artifacts, deformed lips, deformed mouth, deformed face, extra eyes, "
             "western cartoon, blurry, lowres"
         ),
         # Промежуточная по ёмкости конфигурация между light_style и geometry_shift.
@@ -372,14 +372,14 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             rgb_rank=128,      # плоская насыщённо-пастельная палитра
             lambda_dir=1.6,    # толкаем в стиль сильнее light_style(1.5), мягче geometry(2.0)
             lambda_glob=0.02,  # мал: страховка от mode collapse к «каноничному» лицу
-            lambda_id=0.08,    # > light_style(0.02): держим разнообразие лиц при росте ёмкости
+            lambda_id=0.15,    # > 0.08: держим разнообразие лиц и фон
             lambda_neg=0.5,    # усилен против адверсариального шума в фоне/волосах (см. 3.4)
             lambda_tv=8e-5,    # главный рычаг: гасит высокочастотный цветной шум; линии — низкочастотнее
             use_blur=False,    # для чистого line-art blur-аугментация недопустима (эскалация — по желанию)
             crop_scale_min=0.75,  # чуть глобальнее: меньше награда за локальные шумовые патчи
             clip_models=("ViT-B/16", "ViT-B/32"),  # B/16 — резкость дизайна, B/32 — устойчивость;
             num_augs=6,        # больше аугментаций = честное подавление адверсариальных паттернов
-            iterations=700,
+            iterations=350,
             use_scheduler=False,
         ),
         comment="Аниме (улучшенный): средняя ёмкость light↔geometry, 2-CLIP для резкости стиля",

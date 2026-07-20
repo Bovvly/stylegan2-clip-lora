@@ -223,11 +223,14 @@ def generate(
     from stylegan_clip import compare_generators  # noqa: PLC0415
 
     batch = max(1, min(batch, 6))
+    logger.info(f"Начало генерации: model_id={model_id}, seed={seed}, batch={batch}, compare={compare}")
     with _lock:
         device = _require_ready()
+        logger.info(f"Используется устройство {device}, загрузка базового генератора...")
         frozen = _get_frozen(device)
 
         if model_id == BASE_MODEL_ID:
+            logger.info("Генерация через базовую модель...")
             with torch.no_grad():
                 torch.manual_seed(seed)
                 z = torch.randn(batch, frozen.style_dim, device=device)
@@ -235,15 +238,20 @@ def generate(
                 img, _ = frozen([z], truncation=truncation, truncation_latent=mean_latent)
             img = (img.clamp(-1, 1) + 1) / 2
             grid = make_grid(img, nrow=min(batch, 3), padding=10, pad_value=1.0)
+            logger.info("Генерация (базовая) завершена успешно.")
             return _to_pil(grid)
 
+        logger.info("Загрузка доменного адаптера...")
         adapted = _get_adapted(model_id, device)  # бросит EngineUnavailable без весов
         if compare:
+            logger.info("Режим сравнения включен. Генерация сетки (compare_generators)...")
             grid = compare_generators(
                 frozen, adapted, batch_size=batch, seed=seed, truncation=truncation
             )
+            logger.info("Генерация сетки завершена успешно.")
             return _to_pil(grid)
 
+        logger.info("Генерация через адаптированную модель (без сравнения)...")
         with torch.no_grad():
             torch.manual_seed(seed)
             z = torch.randn(batch, frozen.style_dim, device=device)
@@ -251,6 +259,7 @@ def generate(
             img, _ = adapted([z], truncation=truncation, truncation_latent=mean_latent)
         img = (img.clamp(-1, 1) + 1) / 2
         grid = make_grid(img, nrow=min(batch, 3), padding=10, pad_value=1.0)
+        logger.info("Генерация (домен) завершена успешно.")
         return _to_pil(grid)
 
 
@@ -311,8 +320,10 @@ def project_image(
     from torchvision.utils import make_grid  # noqa: PLC0415
 
     proj_size = 256
+    logger.info(f"Начало проекции: model_id={model_id}, steps={steps}, seed={seed}")
     with _lock:
         device = _require_ready()
+        logger.info(f"Используется устройство {device}, загрузка генераторов для проекции...")
         frozen = _get_frozen(device)
         adapted = _get_adapted(model_id, device)
 
@@ -360,6 +371,7 @@ def project_image(
             grid = make_grid(
                 torch.cat([recon, styled], dim=0), nrow=2, padding=10, pad_value=1.0
             )
+        logger.info("Проекция изображения завершена успешно.")
         return _to_pil(grid)
 
 
