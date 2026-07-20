@@ -447,10 +447,13 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             iterations=300,
             use_scheduler=True,
             focus_foreground=True,  # CLIP видит только лицо+волосы, фон замаскирован серым
-            lambda_bg=3.0,          # Дожимаем остаточный дрейф фона
+            lambda_bg=6.0,          # Выше (было 3.0): дожать «паутину» в углах
             bg_target="flatten",    # Фон → плоский средний цвет (на-домене для аниме key visual)
+            mask_radius_x=0.52,     # Шире: боковые пряди волос — полноценный передний план
+            mask_radius_y=0.66,     # Выше: захватить макушку/чёлку
+            mask_softness=0.06,     # Резче край: сузить «серую зону» на границе, где течёт взлом
         ),
-        comment="Аниме (эксперимент): фокус на переднем плане — маска CLIP + flatten фона",
+        comment="Аниме (эксперимент): фокус на переднем плане — маска CLIP + flatten фона, дожата граница/углы",
     ),
     "minecraft": ExperimentConfig(
         target_prompt=(
