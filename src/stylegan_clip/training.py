@@ -116,9 +116,13 @@ def train_domain(
             optimizer.zero_grad(set_to_none=True)
 
         z = torch.randn(preset.batch_size, generator.style_dim, device=device)
+        # Один и тот же noise для обоих генераторов: иначе directional-дельта
+        # смешивает изменение весов с изменением шумовой реализации, и fine-слои
+        # учатся «оружейно» усиливать noise injection (волнистые жгуты в волосах).
+        noise = generator.make_noise()
         with torch.no_grad():
-            img_src, _ = gen_frozen([z])
-        img_adapted, _ = generator([z])
+            img_src, _ = gen_frozen([z], noise=noise)
+        img_adapted, _ = generator([z], noise=noise)
 
         with torch.amp.autocast(device.type, enabled=use_cuda):
             loss, components = clip_loss(
