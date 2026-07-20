@@ -377,46 +377,47 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
     ),
     "anime_experiment": ExperimentConfig(
         target_prompt=(
-            "a portrait in a modern anime key visual art style, clean crisp "
-            "line art, flat cel shading, large expressive glossy eyes with "
-            "detailed highlights, small delicate nose and mouth, soft smooth "
-            "skin without texture, smooth glossy anime hair with clean flat "
-            "color blocks, vibrant soft pastel color palette, simple clean "
-            "cartoonish background matching original composition, high quality "
-            "official anime illustration"
+            "a portrait in a modern anime key visual art style, soft clean "
+            "cel shading, large expressive glossy eyes with detailed "
+            "highlights, small delicate nose and mouth, soft smooth skin "
+            "without texture, smooth glossy anime hair with clean flat color "
+            "blocks, vibrant soft pastel color palette, plain simple softly "
+            "blurred out-of-focus background, high quality official anime "
+            "illustration"
         ),
         negative_prompt=(
             "photorealistic, 3D, CGI, photography, realistic skin, visible "
             "pores, noisy texture, colorful speckle noise, rainbow static, "
             "magenta and green artifacts, chromatic aberration, glitch, jpeg "
             "artifacts, tangled black lines, dark wavy streaks, worm-like "
-            "strands, scribbles, messy stringy hair strands over the "
+            "strands, black net pattern, mesh pattern, cross-hatching, "
+            "scribbled outlines, busy cluttered background, intricate "
+            "background detail, messy stringy hair strands over the "
             "background, deformed lips, deformed mouth, deformed face, extra "
             "eyes, caricature, exaggerated bushy eyebrows, rosy cheek blush "
             "circles, western cartoon, blurry, lowres"
         ),
         preset=TrainingPreset(
             unfreeze_coarse=False,
-            lr_lora=1.5e-3,
+            lr_lora=1e-3,      # Ниже (было 1.5e-3): меньше overshoot middle/rgb → чище фон
             coarse_rank=32,    # Лёгкая геометрия (крупные пропорции головы)
-            middle_rank=128,   # Черты лица: аниме-глаза, нос, рот — это MIDDLE-слои (64px)
-            fine_rank=0,       # ГЛАВНЫЙ ФИКС: заморозили convs.8-15 — именно они рисовали
-                               #   жгуты, оружейно усиливая noise injection на 128-1024px.
-                               #   Стиль аниме живёт в middle+rgb, ёмкость fine здесь не нужна.
-            rgb_rank=64,       # Цвет и cel-shading (плоская заливка) — этого достаточно
-            lambda_dir=1.5,    # Можно вернуть напор: без fine-слоёв эксплуатировать нечего
+            middle_rank=64,    # Срезали со 128: 64px — последний обучаемый слой, именно он
+                               #   лепил структуру фоновой «паутины»; лицу этого ранга хватает
+            fine_rank=0,       # Заморожены convs.8-15 — источник noise-жгутов (проверено)
+            rgb_rank=48,       # Чуть ниже: меньше усиления контурного контраста в фоне
+            lambda_dir=1.4,
             lambda_glob=0.02,
-            lambda_id=0.15,    # Якорь к исходнику держит фон и композицию
-            lambda_neg=0.4,    # Умеренный негатив (жгутов больше нет — давить нечего)
-            lambda_tv=1e-4,
-            use_blur=True,     # Дешёвая страховка от артефактов middle-слоёв
+            lambda_id=0.25,    # Выше (было 0.15): сильнее держим гладкое боке фона за исходник
+            lambda_neg=0.5,    # + расширенный негатив под сетку/паутину/кросс-хатч
+            lambda_tv=3e-4,    # Выше: TV прямо штрафует обилие контуров → сглаживает фон-сетку
+            use_blur=True,
             crop_scale_min=0.65,
             clip_models=CLIP_ENSEMBLE,
             num_augs=6,
             iterations=300,
-            use_scheduler=False,
+            use_scheduler=True,  # Cosine annealing: поздние шаги дошлифовывают без overshoot
         ),
-        comment="Аниме (эксперимент): заморозка fine-слоёв (fine_rank=0) убирает noise-жгуты; общий noise в тренировке",
+        comment="Аниме (эксперимент): чистка фона — срез middle_rank, ↑lambda_id/tv, промпт на простой фон",
     ),
     "minecraft": ExperimentConfig(
         target_prompt=(
