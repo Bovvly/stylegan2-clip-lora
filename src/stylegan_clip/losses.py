@@ -41,6 +41,12 @@ class CLIPDirectionLoss(nn.Module):
         self.device = device
         self.preset = preset
 
+        # Нейтральный серый для композита фона (в [0, 1]); мягкая маска
+        # переднего плана кэшируется лениво по разрешению картинки.
+        self.neutral = 0.5
+        self._mask: Optional[torch.Tensor] = None
+        self._mask_key: Optional[tuple[int, int]] = None
+
         self.models = nn.ModuleList()
         for model_name in preset.clip_models:
             model, _ = clip.load(model_name, device=device)
@@ -64,6 +70,37 @@ class CLIPDirectionLoss(nn.Module):
             )
         )
         self.augment = nn.Sequential(*augmentations)
+
+    def foreground_mask(
+        self, height: int, width: int, device: torch.device
+    ) -> torch.Tensor:
+        """Возвращает мягкую эллиптическую маску переднего плана ``(1, 1, H, W)``.
+
+        Маска фиксированная (FFHQ выровнен): 1 внутри эллипса лица/волос,
+        0 в углах-фоне, с сигмоидным переходом на границе. Кэшируется по
+        разрешению.
+
+        Args:
+            height: Высота картинки в пикселях.
+            width: Ширина картинки в пикселях.
+            device: Устройство для тензора маски.
+
+        Returns:
+            Тензор маски в диапазоне [0, 1] формы ``(1, 1, H, W)``.
+        """
+        key = (height, width)
+        if self._mask_key != key or self._mask is None or self._mask.device != device:
+            p = self.preset
+            ys = torch.linspace(0.0, 1.0, height, device=device).view(height, 1)
+            xs = torch.linspace(0.0, 1.0, width, device=device).view(1, width)
+            dist = torch.sqrt(
+                ((xs - p.mask_center_x) / p.mask_radius_x) ** 2
+                + ((ys - p.mask_center_y) / p.mask_radius_y) ** 2
+            )
+            mask = torch.sigmoid((1.0 - dist) / max(p.mask_softness, 1e-4))
+            self._mask = mask.view(1, 1, height, width)
+            self._mask_key = key
+        return self._mask
 
     def encode_text(self, text: str) -> list[torch.Tensor]:
         """Кодирует текст всеми моделями ансамбля.
@@ -93,6 +130,10 @@ class CLIPDirectionLoss(nn.Module):
             на модель ансамбля.
         """
         images = (images + 1) / 2
+        if self.preset.focus_foreground:
+            # Композит переднего плана на нейтральный серый: CLIP не видит фон.
+            mask = self.foreground_mask(images.shape[-2], images.shape[-1], images.device)
+            images = images * mask + self.neutral * (1.0 - mask)
         batch = images.shape[0]
         augmented = self.augment(images.repeat(self.preset.num_augs, 1, 1, 1))
 
@@ -165,12 +206,31 @@ class CLIPDirectionLoss(nn.Module):
         loss_tv = tv_h + tv_w
 
         preset = self.preset
+        loss_bg = torch.tensor(0.0, device=self.device)
+        if preset.focus_foreground and preset.lambda_bg > 0:
+            mask = self.foreground_mask(
+                img_adapted.shape[-2], img_adapted.shape[-1], img_adapted.device
+            )
+            bg_weight = (1.0 - mask).expand_as(img_adapted)
+            denom = bg_weight.sum().clamp_min(1.0)
+            if preset.bg_target == "flatten":
+                # Схлопываем фон к его собственному среднему цвету (плоский фон).
+                bg_mean = (img_adapted * (1.0 - mask)).sum(
+                    dim=(2, 3), keepdim=True
+                ) / (1.0 - mask).sum(dim=(2, 3), keepdim=True).clamp_min(1.0)
+                diff = (img_adapted - bg_mean) ** 2
+            else:
+                # preserve: держим фон равным замороженному генератору.
+                diff = (img_adapted - img_src).abs()
+            loss_bg = (diff * bg_weight).sum() / denom
+
         total = (
             preset.lambda_dir * loss_dir
             + preset.lambda_glob * loss_glob
             + preset.lambda_id * loss_id
             + preset.lambda_neg * loss_neg
             + preset.lambda_tv * loss_tv
+            + preset.lambda_bg * loss_bg
         )
         components = {
             "dir": loss_dir.item(),
@@ -178,5 +238,6 @@ class CLIPDirectionLoss(nn.Module):
             "id": loss_id.item(),
             "neg": loss_neg.item(),
             "tv": loss_tv.item(),
+            "bg": loss_bg.item(),
         }
         return total, components

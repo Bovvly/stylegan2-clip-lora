@@ -141,10 +141,10 @@ def train_domain(
         if step % sample_every == 0 or step == 1:
             current_lr = optimizer.param_groups[0]["lr"]
             logger.info(
-                "Шаг %04d/%d | loss=%.4f | dir=%.3f glob=%.3f id=%.3f neg=%.3f tv=%.4f | lr=%.6f",
+                "Шаг %04d/%d | loss=%.4f | dir=%.3f glob=%.3f id=%.3f neg=%.3f tv=%.4f bg=%.4f | lr=%.6f",
                 step, preset.iterations, loss.item(),
                 components["dir"], components["glob"], components["id"],
-                components["neg"], components["tv"], current_lr,
+                components["neg"], components["tv"], components["bg"], current_lr,
             )
             generator.eval()
             with torch.no_grad():

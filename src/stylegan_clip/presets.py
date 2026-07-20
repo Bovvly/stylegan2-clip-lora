@@ -76,6 +76,26 @@ class TrainingPreset:
         use_scheduler: Включить CosineAnnealingLR по шагам оптимизатора.
         source_prompt: Текстовое описание исходного домена (FFHQ-лица),
             от которого считается CLIP-направление.
+        focus_foreground: Включить фокусировку адаптации на переднем плане
+            (лицо+волосы). Вход CLIP композитится на нейтральный серый по
+            фиксированной маске, поэтому CLIP физически не видит фон и не
+            может его «взламывать». Универсально для любого домена — CLIP
+            чаще всего атакует именно несфокусированный фон FFHQ.
+        lambda_bg: Вес фонового лосса, дожимающего остаточный дрейф фона
+            (веса свёрток «протекают» в фон даже при маскировании CLIP).
+            0 отключает фоновый лосс.
+        bg_target: Что делать с фоном вне маски: ``"preserve"`` — держать
+            равным выходу замороженного генератора (сохранить оригинал);
+            ``"flatten"`` — схлопнуть фон к его собственному среднему цвету
+            (плоский, домен-агностичный фон).
+        mask_center_x: Центр эллиптической маски переднего плана по X (доля
+            ширины). FFHQ выровнен, поэтому маска фиксированная.
+        mask_center_y: Центр маски по Y (доля высоты); лицо FFHQ чуть выше
+            геометрического центра кадра.
+        mask_radius_x: Полуось маски по X (доля ширины).
+        mask_radius_y: Полуось маски по Y (доля высоты).
+        mask_softness: Мягкость края маски (ширина сигмоидного перехода);
+            0 даёт жёсткую границу.
     """
 
     unfreeze_coarse: bool = False
@@ -107,6 +127,16 @@ class TrainingPreset:
     use_scheduler: bool = False
 
     source_prompt: str = "a high resolution photograph of a human head, realistic face"
+
+    focus_foreground: bool = False
+    lambda_bg: float = 0.0
+    bg_target: str = "preserve"
+
+    mask_center_x: float = 0.5
+    mask_center_y: float = 0.48
+    mask_radius_x: float = 0.46
+    mask_radius_y: float = 0.60
+    mask_softness: float = 0.10
 
 
 STANDARD_PRESETS: dict[str, TrainingPreset] = {
@@ -407,17 +437,20 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
             rgb_rank=48,       # Чуть ниже: меньше усиления контурного контраста в фоне
             lambda_dir=1.4,
             lambda_glob=0.02,
-            lambda_id=0.25,    # Выше (было 0.15): сильнее держим гладкое боке фона за исходник
-            lambda_neg=0.5,    # + расширенный негатив под сетку/паутину/кросс-хатч
-            lambda_tv=3e-4,    # Выше: TV прямо штрафует обилие контуров → сглаживает фон-сетку
+            lambda_id=0.2,
+            lambda_neg=0.4,
+            lambda_tv=1e-4,
             use_blur=True,
             crop_scale_min=0.65,
             clip_models=CLIP_ENSEMBLE,
             num_augs=6,
             iterations=300,
-            use_scheduler=True,  # Cosine annealing: поздние шаги дошлифовывают без overshoot
+            use_scheduler=True,
+            focus_foreground=True,  # CLIP видит только лицо+волосы, фон замаскирован серым
+            lambda_bg=3.0,          # Дожимаем остаточный дрейф фона
+            bg_target="flatten",    # Фон → плоский средний цвет (на-домене для аниме key visual)
         ),
-        comment="Аниме (эксперимент): чистка фона — срез middle_rank, ↑lambda_id/tv, промпт на простой фон",
+        comment="Аниме (эксперимент): фокус на переднем плане — маска CLIP + flatten фона",
     ),
     "minecraft": ExperimentConfig(
         target_prompt=(
