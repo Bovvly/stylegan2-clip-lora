@@ -21,6 +21,7 @@ import kornia.augmentation as K
 import torch
 import torch.nn as nn
 
+from .masks import foreground_mask_from_preset
 from .presets import TrainingPreset
 
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
@@ -90,15 +91,9 @@ class CLIPDirectionLoss(nn.Module):
         """
         key = (height, width)
         if self._mask_key != key or self._mask is None or self._mask.device != device:
-            p = self.preset
-            ys = torch.linspace(0.0, 1.0, height, device=device).view(height, 1)
-            xs = torch.linspace(0.0, 1.0, width, device=device).view(1, width)
-            dist = torch.sqrt(
-                ((xs - p.mask_center_x) / p.mask_radius_x) ** 2
-                + ((ys - p.mask_center_y) / p.mask_radius_y) ** 2
+            self._mask = foreground_mask_from_preset(
+                self.preset, height, width, device
             )
-            mask = torch.sigmoid((1.0 - dist) / max(p.mask_softness, 1e-4))
-            self._mask = mask.view(1, 1, height, width)
             self._mask_key = key
         return self._mask
 

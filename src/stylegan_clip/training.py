@@ -24,6 +24,7 @@ from torchvision.utils import save_image
 from .generator import clone_frozen, load_generator
 from .lora import build_optimizer, inject_lora, save_adapter
 from .losses import CLIPDirectionLoss
+from .masks import composite_foreground, foreground_mask_from_preset
 from .presets import TrainingPreset
 from .stylegan2 import Generator
 
@@ -151,11 +152,19 @@ def train_domain(
                 samples, _ = generator(
                     [fixed_z], truncation=1, truncation_latent=mean_latent
                 )
-                save_image(
-                    (samples.clamp(-1, 1) + 1) / 2,
-                    output_dir / f"step_{step:04d}.png",
-                    nrow=2,
-                )
+                samples = (samples.clamp(-1, 1) + 1) / 2
+                if preset.focus_foreground:
+                    # Превью показываем уже с чистым фоном (композит), как на инференсе.
+                    frozen_samples, _ = gen_frozen(
+                        [fixed_z], truncation=1, truncation_latent=mean_latent
+                    )
+                    mask = foreground_mask_from_preset(
+                        preset, samples.shape[-2], samples.shape[-1], samples.device
+                    )
+                    samples = composite_foreground(
+                        samples, (frozen_samples.clamp(-1, 1) + 1) / 2, mask, "keep"
+                    )
+                save_image(samples, output_dir / f"step_{step:04d}.png", nrow=2)
 
     save_adapter(generator, preset, adapter_path)
     logger.info("Обучение завершено, превью — в %s", output_dir)

@@ -7,6 +7,8 @@ from typing import Optional
 import torch
 from torchvision.utils import make_grid
 
+from .masks import composite_foreground, foreground_mask, foreground_mask_from_preset
+from .presets import TrainingPreset
 from .stylegan2 import Generator
 
 
@@ -18,6 +20,9 @@ def compare_generators(
     seed: int = 42,
     truncation: float = 0.7,
     device: Optional[torch.device] = None,
+    composite_background: bool = True,
+    background: str = "keep",
+    preset: Optional[TrainingPreset] = None,
 ) -> torch.Tensor:
     """Строит сетку сравнения двух генераторов на одинаковых латентах.
 
@@ -32,6 +37,15 @@ def compare_generators(
         truncation: Коэффициент truncation trick (меньше — стабильнее
             и ближе к «среднему» лицу).
         device: Устройство генерации; по умолчанию — устройство модели.
+        composite_background: Заменять фон адаптированной картинки чистым
+            фоном замороженного генератора по маске лица. Убирает «взлом»
+            фона CLIP-адаптером на корню (артефакты адаптера в фон не
+            попадают). Для лицевых доменов — рекомендуемый режим.
+        background: Режим фона при композите: ``"keep"`` (чистое боке
+            оригинала), ``"blur"`` (доп. размытие) или ``"flatten"``
+            (плоский средний цвет). См. ``masks.composite_foreground``.
+        preset: Пресет адаптера — берётся геометрия маски (``mask_*``).
+            None — маска с дефолтной геометрией FFHQ.
 
     Returns:
         Тензор сетки ``(3, H, W)`` в диапазоне [0, 1].
@@ -51,6 +65,15 @@ def compare_generators(
 
     img_src = (img_src.clamp(-1, 1) + 1) / 2
     img_adapted = (img_adapted.clamp(-1, 1) + 1) / 2
+
+    if composite_background:
+        h, w = img_adapted.shape[-2:]
+        mask = (
+            foreground_mask_from_preset(preset, h, w, device)
+            if preset is not None
+            else foreground_mask(h, w, device)
+        )
+        img_adapted = composite_foreground(img_adapted, img_src, mask, background)
 
     combined = torch.empty(
         (batch_size * 2, *img_src.shape[1:]), device=device
