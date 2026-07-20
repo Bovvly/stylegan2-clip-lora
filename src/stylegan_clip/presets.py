@@ -339,6 +339,51 @@ EXPERIMENTS: dict[str, ExperimentConfig] = {
         ),
         comment="Аниме с ансамблем CLIP: проверка вклада ансамбля на лёгком стиле",
     ),
+    "anime_best": ExperimentConfig(
+        target_prompt=(
+            "a portrait in a modern anime key visual art style, clean crisp "
+            "line art, flat cel shading, large expressive glossy eyes with "
+            "detailed highlights, small delicate nose and mouth, soft smooth "
+            "skin without texture, detailed shiny flowing hair, vibrant soft "
+            "pastel color palette, high quality official anime illustration"
+        ),
+        # CLIP жёстко ограничен 77 токенами на промпт — негатив держим в лимите
+        # (эта версия ~64 токена), приоритет отдан анти-шумовым терминам (см. 3.4).
+        negative_prompt=(
+            "photorealistic, 3D, CGI, photography, realistic skin, visible "
+            "pores, noisy texture, colorful speckle noise, rainbow static, "
+            "magenta and green artifacts, chromatic aberration, glitch, jpeg "
+            "artifacts, busy cluttered background, deformed face, extra eyes, "
+            "western cartoon, blurry, lowres"
+        ),
+        # Промежуточная по ёмкости конфигурация между light_style и geometry_shift.
+        # Аниме отличается от фото и стилем (cel-shading, чистые линии, плоский
+        # цвет), и геометрией (крупные глаза, мелкие нос/рот, мягкий подбородок).
+        # light_style меняет только стиль, geometry_shift (разморозка coarse) для
+        # аниме избыточен и по абляции 3.3 деградирует качество. Поэтому умеренную
+        # деформацию даём LoRA повышенного ранга на coarse БЕЗ разморозки — это
+        # стабильнее, а ёмкость под стиль выносим в fine/to_rgb.
+        preset=TrainingPreset(
+            unfreeze_coarse=False,
+            lr_lora=1.5e-3,
+            coarse_rank=128,   # > light_style(64): бюджет на анимешную геометрию черт
+            middle_rank=256,   # черты лица и глаза — главное отличие аниме от фото
+            fine_rank=256,     # cel-shading, глянцевые волосы, чистые линии
+            rgb_rank=128,      # плоская насыщённо-пастельная палитра
+            lambda_dir=1.6,    # толкаем в стиль сильнее light_style(1.5), мягче geometry(2.0)
+            lambda_glob=0.02,  # мал: страховка от mode collapse к «каноничному» лицу
+            lambda_id=0.08,    # > light_style(0.02): держим разнообразие лиц при росте ёмкости
+            lambda_neg=0.5,    # усилен против адверсариального шума в фоне/волосах (см. 3.4)
+            lambda_tv=8e-5,    # главный рычаг: гасит высокочастотный цветной шум; линии — низкочастотнее
+            use_blur=False,    # для чистого line-art blur-аугментация недопустима (эскалация — по желанию)
+            crop_scale_min=0.75,  # чуть глобальнее: меньше награда за локальные шумовые патчи
+            clip_models=("ViT-B/16", "ViT-B/32"),  # B/16 — резкость дизайна, B/32 — устойчивость;
+            num_augs=6,        # больше аугментаций = честное подавление адверсариальных паттернов
+            iterations=700,
+            use_scheduler=False,
+        ),
+        comment="Аниме (улучшенный): средняя ёмкость light↔geometry, 2-CLIP для резкости стиля",
+    ),
     "minecraft": ExperimentConfig(
         target_prompt=(
             "a Minecraft character head, blocky cubic voxel geometry, "
